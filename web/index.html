@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>California Atlas</title>
+  <meta name="description" content="Sentinel-2 vegetation and Census housing affordability for California's 58 counties.">
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <aside class="panel">
+    <header class="head">
+      <h1>California Atlas</h1>
+      <p>58 counties</p>
+    </header>
+
+    <label class="search">
+      <span class="sr">Search county</span>
+      <input id="q" type="search" placeholder="Search county" list="county-list" autocomplete="off">
+      <datalist id="county-list"></datalist>
+    </label>
+
+    <section class="block">
+      <h2>Layer</h2>
+      <div class="layers" role="radiogroup" aria-label="Layer">
+        <button role="radio" data-layer="false" aria-checked="true"><i></i>False color<span>Sentinel-2</span></button>
+        <button role="radio" data-layer="ndvi" aria-checked="false"><i></i>NDVI<span>Sentinel-2</span></button>
+        <button role="radio" data-layer="vti" aria-checked="false"><i></i>Value / income<span>ACS</span></button>
+      </div>
+      <div class="years" hidden></div>
+      <div class="legend"></div>
+    </section>
+
+    <section class="block county">
+      <h2>County</h2>
+      <p class="c-name">—</p>
+      <table>
+        <tr><th>Value / income</th><td class="c-vti">—</td></tr>
+        <tr><th>Median home value</th><td class="c-value">—</td></tr>
+        <tr><th>Median income</th><td class="c-income">—</td></tr>
+        <tr><th>Vegetated land</th><td class="c-veg">—</td></tr>
+        <tr><th>Mean NDVI</th><td class="c-ndvi">—</td></tr>
+        <tr><th>Imagery</th><td class="c-img">—</td></tr>
+      </table>
+    </section>
+
+    <section class="block">
+      <h2>Greenness × value / income</h2>
+      <svg id="scatter" viewBox="0 0 280 130" aria-label="Scatter of vegetated share against value to income"></svg>
+      <p class="stat"><b class="rho"></b> Spearman ρ <b class="pval"></b> permutation p</p>
+    </section>
+
+    <footer class="foot">
+      <button class="link" id="method-btn" aria-expanded="false">Method</button>
+      <a href="https://github.com/tantancodes/california-housing-atlas">Code</a>
+      <a href="https://tantan.live">Tristan Tan</a>
+    </footer>
+  </aside>
+
+  <main id="map" aria-label="Map"></main>
+
+  <div class="method" id="method" hidden>
+    <button class="close" aria-label="Close">×</button>
+    <h2>Method</h2>
+    <ol>
+      <li>Sentinel-2 L2A, summer 2026, &lt;5% cloud, via STAC.</li>
+      <li>gdalwarp: mosaic, clip to county, reproject to EPSG:3310, 60 m.</li>
+      <li>NDVI = (B08 − B04) / (B08 + B04). Vegetated = NDVI ≥ 0.4, water excluded.</li>
+      <li>ACS 5-year B25077 ÷ B19013, joined on county FIPS.</li>
+      <li>Spearman ρ, 10,000-shuffle permutation test.</li>
+    </ol>
+    <p>Single summer snapshot. Six large or island counties combine several dates. ACS values are survey estimates.</p>
+  </div>
+
+  <div class="tip" role="tooltip"></div>
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

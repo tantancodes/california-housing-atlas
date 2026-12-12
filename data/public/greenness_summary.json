@@ -1,0 +1,8 @@
+{
+  "counties": 58,
+  "acs_year": 2024,
+  "x": "vegetated_share_land (Sentinel-2 NDVI >= 0.4, summer 2026)",
+  "y": "value_to_income (median home value / median household income)",
+  "spearman_rho": 0.013,
+  "permutation_p": 0.922
+}

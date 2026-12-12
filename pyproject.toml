@@ -12,6 +12,7 @@ dependencies = ["pandas>=2.2,<3", "numpy>=2,<3", "streamlit>=1.40,<2", "plotly>=
 [project.optional-dependencies]
 dev = ["pytest>=8,<10", "ruff>=0.9,<1"]
 sql = ["psycopg[binary]>=3.2,<4"]
+satellite = ["pystac-client>=0.8", "rasterio>=1.4"]
 
 [project.scripts]
 housing-atlas = "atlas.cli:main"

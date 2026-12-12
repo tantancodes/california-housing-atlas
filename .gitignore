@@ -17,3 +17,6 @@ data/cache/
 # Local browser verification captures are not publication assets.
 docs/dashboard.jpg
 docs/repository.jpg
+
+# Vercel CLI link
+.vercel
