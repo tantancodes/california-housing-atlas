@@ -4,6 +4,8 @@ California county housing affordability alongside Sentinel-2 satellite imagery.
 
 **[Live atlas](https://california-housing-atlas-web.vercel.app)** · [Streamlit dashboard](https://california-housing-atlas.streamlit.app/) · [Verification record](docs/verification.md)
 
+![Sentinel-2 false color over the San Gabriel Valley and Los Angeles, summer 2026](docs/atlas.jpg)
+
 Two parts share one data pipeline:
 
 - **`web/`**: static map built with MapLibre GL. Shows Sentinel-2 false color and NDVI for all 58 counties,
