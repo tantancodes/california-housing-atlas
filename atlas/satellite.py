@@ -87,12 +87,30 @@ def pick_pass(items: list, county_geom, min_cover: float = 0.995) -> list:
 def warp(urls: list[str], fips: str, out: Path, resolution: int) -> None:
     """Mosaic the tiles, clip to the county outline, and reproject to California Albers."""
     cmd = [
-        "gdalwarp", "-overwrite",
-        "-cutline", str(COUNTIES), "-cwhere", f"county_fips='{fips}'", "-crop_to_cutline",
-        "-t_srs", TARGET_CRS, "-tr", str(resolution), str(resolution), "-r", "near",
-        "-srcnodata", "0", "-dstnodata", "0",
-        "-co", "COMPRESS=DEFLATE", "-co", "TILED=YES",
-        *[f"/vsicurl/{u}" for u in urls], str(out),
+        "gdalwarp",
+        "-overwrite",
+        "-cutline",
+        str(COUNTIES),
+        "-cwhere",
+        f"county_fips='{fips}'",
+        "-crop_to_cutline",
+        "-t_srs",
+        TARGET_CRS,
+        "-tr",
+        str(resolution),
+        str(resolution),
+        "-r",
+        "near",
+        "-srcnodata",
+        "0",
+        "-dstnodata",
+        "0",
+        "-co",
+        "COMPRESS=DEFLATE",
+        "-co",
+        "TILED=YES",
+        *[f"/vsicurl/{u}" for u in urls],
+        str(out),
     ]
     env = {"GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR", "CPL_VSIL_CURL_ALLOWED_EXTENSIONS": ".tif"}
     subprocess.run(cmd, check=True, env={**os.environ, **env})
@@ -202,8 +220,12 @@ def main() -> None:
     parser.add_argument("--start", default="2026-06-01")
     parser.add_argument("--end", default="2026-08-31")
     parser.add_argument("--max-cloud", type=float, default=5.0)
-    parser.add_argument("--resolution", type=int, default=None,
-                        help="Output pixel size in meters (default 10 for one county, 60 for all)")
+    parser.add_argument(
+        "--resolution",
+        type=int,
+        default=None,
+        help="Output pixel size in meters (default 10 for one county, 60 for all)",
+    )
     parser.add_argument("--refresh", action="store_true", help="Re-download even if bands exist")
     args = parser.parse_args()
 

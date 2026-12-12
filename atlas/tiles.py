@@ -27,21 +27,31 @@ from rasterio.warp import Resampling, reproject
 SRC = "data/cache/sentinel/*/{band}.tif"
 OUT = Path("web/tiles")
 MAX_Z, MIN_Z = 10, 5
-ORIGIN = 20037508.342789244          # Web Mercator half-width in meters
+ORIGIN = 20037508.342789244  # Web Mercator half-width in meters
 CA_LONLAT = (-124.6, 32.4, -114.0, 42.1)
 
 # NDVI color stops: water/bare -> dry grass -> shrub -> forest
-NDVI_STOPS = [(-0.3, (44, 58, 66)), (0.0, (44, 58, 66)), (0.05, (214, 207, 190)), (0.2, (190, 176, 132)),
-              (0.35, (146, 156, 95)), (0.5, (92, 125, 70)), (0.7, (46, 89, 50)), (0.9, (20, 50, 30))]
+NDVI_STOPS = [
+    (-0.3, (44, 58, 66)),
+    (0.0, (44, 58, 66)),
+    (0.05, (214, 207, 190)),
+    (0.2, (190, 176, 132)),
+    (0.35, (146, 156, 95)),
+    (0.5, (92, 125, 70)),
+    (0.7, (46, 89, 50)),
+    (0.9, (20, 50, 30)),
+]
 
 
 def tile_range(z: int):
     """Tile columns/rows covering California at zoom z."""
-    n = 2 ** z
+    n = 2**z
     w, s, e, nth = CA_LONLAT
+
     def row(lat):
         r = math.radians(lat)
         return int((1 - math.asinh(math.tan(r)) / math.pi) / 2 * n)
+
     return int((w + 180) / 360 * n), row(nth), int((e + 180) / 360 * n) + 1, row(s) + 1
 
 
@@ -52,14 +62,22 @@ def mosaic_to_mercator(band: str) -> np.ndarray:
     while only one county is ever in memory. Average resampling takes 60 m pixels to ~150 m.
     """
     x0, y0, x1, y1 = tile_range(MAX_Z)
-    size = 2 * ORIGIN / 2 ** MAX_Z / 256
+    size = 2 * ORIGIN / 2**MAX_Z / 256
     dst_transform = from_origin(-ORIGIN + x0 * 256 * size, ORIGIN - y0 * 256 * size, size, size)
     dst = np.full(((y1 - y0) * 256, (x1 - x0) * 256), np.nan, dtype="float32")
     for path in sorted(glob.glob(SRC.format(band=band))):
         with rasterio.open(path) as src:
-            reproject(rasterio.band(src, 1), dst, src_nodata=src.nodata,
-                      dst_transform=dst_transform, dst_crs="EPSG:3857", dst_nodata=np.nan,
-                      init_dest_nodata=False, resampling=Resampling.average, warp_mem_limit=256)
+            reproject(
+                rasterio.band(src, 1),
+                dst,
+                src_nodata=src.nodata,
+                dst_transform=dst_transform,
+                dst_crs="EPSG:3857",
+                dst_nodata=np.nan,
+                init_dest_nodata=False,
+                resampling=Resampling.average,
+                warp_mem_limit=256,
+            )
     return dst
 
 
@@ -106,23 +124,23 @@ def write_pyramid(rgba: np.ndarray, name: str) -> int:
     level = {}
     for ty in range(y1 - y0):
         for tx in range(x1 - x0):
-            tile = rgba[ty * 256:(ty + 1) * 256, tx * 256:(tx + 1) * 256]
+            tile = rgba[ty * 256 : (ty + 1) * 256, tx * 256 : (tx + 1) * 256]
             if tile[..., 3].any():
                 level[(x0 + tx, y0 + ty)] = tile.copy()
                 save(tile, name, MAX_Z, x0 + tx, y0 + ty)
     count = len(level)
     for z in range(MAX_Z - 1, MIN_Z - 1, -1):
         parents = {}
-        for (x, y) in level:
+        for x, y in level:
             parents.setdefault((x // 2, y // 2), None)
         nxt = {}
-        for (px, py) in parents:
+        for px, py in parents:
             canvas = np.zeros((512, 512, 4), dtype="uint8")
             for dx in (0, 1):
                 for dy in (0, 1):
                     child = level.get((2 * px + dx, 2 * py + dy))
                     if child is not None:
-                        canvas[dy * 256:(dy + 1) * 256, dx * 256:(dx + 1) * 256] = child
+                        canvas[dy * 256 : (dy + 1) * 256, dx * 256 : (dx + 1) * 256] = child
             tile = np.asarray(Image.fromarray(canvas, "RGBA").resize((256, 256), Image.Resampling.BOX))
             nxt[(px, py)] = tile
             save(tile, name, z, px, py)

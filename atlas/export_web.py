@@ -59,27 +59,37 @@ def main() -> None:
         v = veg.loc[fips]
         geometry = mapping(clockwise(row.geometry))
         geometry["coordinates"] = rounded(geometry["coordinates"])
-        features.append({
-            "type": "Feature",
-            "geometry": geometry,
-            "properties": {
-                "fips": fips,
-                "name": row["county"],
-                "years": years,
-                "vegetated": round(float(v["vegetated_share_land"]), 4),
-                "ndvi": round(float(v["mean_ndvi_land"]), 3),
-                "water": round(float(v["water_share"]), 4),
-                "imagery": str(v["date"]),
-            },
-        })
+        features.append(
+            {
+                "type": "Feature",
+                "geometry": geometry,
+                "properties": {
+                    "fips": fips,
+                    "name": row["county"],
+                    "years": years,
+                    "vegetated": round(float(v["vegetated_share_land"]), 4),
+                    "ndvi": round(float(v["mean_ndvi_land"]), 3),
+                    "water": round(float(v["water_share"]), 4),
+                    "imagery": str(v["date"]),
+                },
+            }
+        )
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps({
-        "type": "FeatureCollection",
-        "features": features,
-        "meta": {"spearman_rho": stats["spearman_rho"], "permutation_p": stats["permutation_p"],
-                 "acs_years": sorted(acs["year"].unique().tolist())},
-    }, separators=(",", ":")))
+    OUT.write_text(
+        json.dumps(
+            {
+                "type": "FeatureCollection",
+                "features": features,
+                "meta": {
+                    "spearman_rho": stats["spearman_rho"],
+                    "permutation_p": stats["permutation_p"],
+                    "acs_years": sorted(acs["year"].unique().tolist()),
+                },
+            },
+            separators=(",", ":"),
+        )
+    )
     print(f"Wrote {OUT} ({OUT.stat().st_size / 1024:.0f} KB, {len(features)} counties)")
 
 
