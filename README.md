@@ -1,14 +1,49 @@
 # California Housing Atlas
 
-An auditable Python housing dashboard with a modular CRMLS processing pipeline and a reproducible,
-public California county affordability explorer. Streamlit + pandas + Plotly + GeoPandas; optional PostgreSQL.
+California county housing affordability alongside Sentinel-2 satellite imagery.
 
-**This reproduces relevant behavior of a confirmed reference implementation; it does not certify compliance
-with an unseen official IDX Exchange rubric. No private MLS observations are included.**
+**[Live atlas](https://california-housing-atlas-web.vercel.app)** · [Streamlit dashboard](https://california-housing-atlas.streamlit.app/) · [Verification record](docs/verification.md)
 
-[Live dashboard](https://california-housing-atlas.streamlit.app/) · [GitHub repository](https://github.com/tantancodes/california-housing-atlas) · [Passing CI](https://github.com/tantancodes/california-housing-atlas/actions/runs/39370826178)
+Two parts share one data pipeline:
 
-[Verification record](docs/verification.md)
+- **`web/`**: static map built with MapLibre GL. Shows Sentinel-2 false color and NDVI for all 58 counties,
+  plus Census ACS home value / income by county for 2022–2024, county search, and a per-county readout.
+  Deployed on Vercel, with no build step.
+- **`app.py`**: Streamlit analysis dashboard and an optional CRMLS listing pipeline (described below).
+
+## Satellite layer
+
+Sentinel-2 L2A imagery (`sentinel-2-c1-l2a`, via the Element 84 Earth Search STAC API), June–August 2026,
+scenes with ≤5% cloud cover.
+
+1. **Fetch** (`atlas/satellite.py`): queries STAC for scenes over each county. Prefers one acquisition date
+   that covers ≥99.5% of the county, and falls back to a multi-date mosaic for counties that span several
+   orbits. `gdalwarp` streams only the red (B04) and near-infrared (B08) bands from the Cloud-Optimized
+   GeoTIFFs, clipped to the county boundary and reprojected to California Albers (EPSG:3310).
+2. **NDVI**: converts to reflectance (scale 0.0001, offset −0.1), then NDVI = (NIR − Red) / (NIR + Red) with
+   rasterio and NumPy. Per county: vegetated share (NDVI ≥ 0.4), mean NDVI, water share (NDVI ≤ 0).
+3. **Join** (`atlas/greenness.py`): joins to ACS 2024 on county FIPS. Spearman rank correlation with
+   value-to-income, plus a 10,000-shuffle permutation test.
+4. **Tiles** (`atlas/tiles.py`, `atlas/export_web.py`): reprojects to Web Mercator, writes a z5–10 WebP tile
+   pyramid (~23 MB), and writes the county GeoJSON the site reads.
+
+**Result:** county greenness does not predict affordability (Spearman ρ = 0.01, permutation p = 0.92, n = 58).
+Vegetated share ranges from 1.4% (Inyo) to 96% (Humboldt). Value-to-income follows the coastal job markets.
+
+Limits: one summer snapshot; scene-level cloud filter only, with no per-pixel cloud or shadow mask; county
+averages hide variation within a county; the result is a correlation, not a causal claim.
+
+```bash
+brew install gdal                      # gdalwarp
+pip install -e ".[satellite]"
+python -m atlas.satellite --county all # 60 m; --county Alameda --resolution 10 for one county
+python -m atlas.greenness
+python -m atlas.export_web
+python -m atlas.tiles
+python -m http.server 8000 -d web      # http://localhost:8000
+```
+
+Raw rasters are cached in ignored `data/cache/sentinel/`. Only derived CSVs, the GeoJSON and the tiles are committed.
 
 ## Run locally
 
@@ -137,7 +172,9 @@ for actual results, browser checks and remaining release limitations.
 
 ## Deployment
 
-Target: **Streamlit Community Cloud**, entrypoint `app.py`, branch `main`, Python **3.12**.
+**Web atlas:** Vercel, root directory `web`, framework preset Other, no build command.
+
+**Dashboard:** **Streamlit Community Cloud**, entrypoint `app.py`, branch `main`, Python **3.12**.
 `requirements.txt` installs the locked dependencies and the local package. The bundled Census snapshot
 works without credentials. Leave `ATLAS_ENABLE_PRIVATE` disabled; do not upload CRMLS files or reference assets.
 See [deployment instructions](docs/deployment.md) for the exact cloud settings and container alternative.
@@ -157,6 +194,11 @@ atlas/
   dashboard.py            Linked public county map/charts
   database.py             Optional transactional PostgreSQL adapter
   io.py                   Bounded downloads and provenance
+  satellite.py            Sentinel-2 STAC search, gdalwarp clipping, NDVI
+  greenness.py            Vegetation × ACS join and permutation test
+  tiles.py                Web Mercator tile pyramid for the web map
+  export_web.py           County GeoJSON for the web map
+web/                      Static MapLibre atlas (Vercel)
 sql/                      Migration and inspectable analytical SQL
 data/public/              Reproducible public county snapshot and provenance
 tests/                    Calculation, ingestion, spatial, UI and SQL tests
@@ -166,6 +208,7 @@ docs/                     Audit, PRD, methodology, deployment and verification
 
 ## Interpretation and provenance
 
+- This reproduces relevant behavior of a confirmed reference implementation; it does not certify compliance with an unseen official IDX Exchange rubric. No private MLS observations are included.
 - ACS **B25077** is owner-occupied home value; **B19013** is household income. These medians describe
   different populations. Their ratio is contextual, not an affordability eligibility rule or typical buyer budget.
 - ACS ending years represent five-year windows; adjacent vintages overlap. Dollar comparisons are nominal,
